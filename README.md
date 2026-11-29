@@ -1,5 +1,10 @@
 # Pathfinder
 
+## Links
+
+- Live prototype: https://amarjeet2412-coder.github.io/PathFinder/
+- Demo video: https://drive.google.com/drive/folders/17HaFKaNYRxABycYgVlIbF3XljoEYIShe?usp=sharing
+
 An AI-powered career development platform for students, built for a hackathon. Pathfinder helps tech students benchmark their current skills against target roles, spot skill gaps, and follow a structured study plan to get job-ready.
 
 ## How it works
