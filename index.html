@@ -68,6 +68,9 @@ select,input[type=text],input[type=password]{font:inherit;font-size:16px;padding
 .task input{margin-top:5px;accent-color:var(--acc);width:17px;height:17px;flex-shrink:0}
 .task.d span{text-decoration:line-through;color:var(--mute)}
 .opp-h{font-size:17px;margin:14px 0 6px;padding-top:14px;border-top:1px solid var(--line)}
+.iq-list{margin:8px 0 0;padding-left:20px;color:var(--ink)}
+.iq-list li{padding:4px 0}
+.iq-list li::marker{color:var(--acc);font-weight:600}
 .proj{background:var(--bg);border-radius:8px;padding:10px 12px;margin-top:8px;font-size:15px}
 .note{font-size:14px;color:var(--mute)}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:420px;width:92%;padding:22px}
@@ -127,8 +130,10 @@ const IQ={
  'DevOps engineer':['How do you inspect CPU, memory, open ports, and logs on a Linux server?','Explain the difference between a Docker image, container, and volume.','Design a CI/CD pipeline that tests code before deploying to production.','Describe a Git branching workflow with pull requests and safe rollbacks.','What metrics and alerts would you set up first for a deployed web app?'],
  'UI/UX designer':['Walk through a case study: problem, research, trade-offs, and outcome.','How do you run a usability test or user interview without leading the participant?','Which accessibility checks (contrast, focus, hierarchy) do you run on every screen?','When do you use low-fidelity wireframes vs interactive prototypes?','Tell me about user feedback that changed your design and how you iterated.']
 };
-const S={step:0,role:null,year:'2nd year',hrs:8,weeks:8,goal:'',rate:{},plan:null,done:{},busy:false,err:''};
+const OPP=[['resume','Update resume with the new skills'],['github','Polish GitHub profile and pin the best projects'],['linkedin','Update LinkedIn headline'],['apply','Apply to 5 openings'],['referral','Ask one person for a referral or feedback']];
+const S={step:0,role:null,year:'2nd year',hrs:8,weeks:8,goal:'',rate:{},plan:null,done:{},opp:{},busy:false,err:''};
 try{Object.assign(S,JSON.parse(localStorage.getItem('pf')||'{}'),{busy:false,err:''})}catch(e){}
+if(!S.opp)S.opp={};
 const save=()=>{try{localStorage.setItem('pf',JSON.stringify({...S,busy:false}))}catch(e){}};
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -151,7 +156,7 @@ function v1(){
  <label class="f">Year of study<select onchange="S.year=this.value;save()">${['1st year','2nd year','3rd year','Final year','Graduated'].map(y=>`<option ${S.year==y?'selected':''}>${y}</option>`).join('')}</select></label>
  <label class="f">Hours per week you can study<select onchange="S.hrs=+this.value;save()">${[4,8,12,20].map(y=>`<option ${S.hrs==y?'selected':''} value="${y}">${y} hours</option>`).join('')}</select></label>
  <label class="f">Time to get job-ready<select onchange="S.weeks=+this.value;save()">${[4,8,12].map(y=>`<option ${S.weeks==y?'selected':''} value="${y}">${y} weeks</option>`).join('')}</select></label></div>
- <label class="f" style="margin-top:14px">Your career goal in one sentence <span class="opt">(optional)</span><input type="text" maxlength="180" placeholder="e.g. Land a summer frontend internship at a product startup" value="${esc(S.goal||'')}" oninput="S.goal=this.value;save()"></label></div>
+ <label class="f" style="margin-top:14px">Your career goal in one sentence <span class="opt">(optional)</span><input type="text" maxlength="180" placeholder="e.g. I want to build websites for startups" value="${esc(S.goal||'')}" oninput="S.goal=this.value;save()"></label></div>
  <div class="card"><h2>Rate your skills for ${S.role}</h2><p class="sub">Be honest. “Good” means you could do it on your own without a tutorial.</p>
  ${ROLES[S.role].s.map(([n])=>`<div class="skill"><div>${n}</div><div class="seg">${LV.map((l,i)=>`<button class="${(S.rate[n]??-1)==i?'on':''}" onclick="rate('${n.replace(/'/g,"\\'")}',${i})">${l}</button>`).join('')}</div></div>`).join('')}
  <div class="nav"><span></span><button class="cta" ${ROLES[S.role].s.every(x=>S.rate[x[0]]!==undefined)?'':'disabled'} onclick="go(1)">See what I need</button></div></div>`}
@@ -180,7 +185,8 @@ function localPlan(){
   weeks.push({week:i+1,focus:set.map(x=>x.n).join(' + '),tasks:[`Learn the basics: ${f.res} (about ${Math.ceil(S.hrs*0.4)}h)`,`Practise with exercises daily, aiming for ${LV[f.req]} level (about ${Math.ceil(S.hrs*0.3)}h)`,`Build and push to GitHub (about ${Math.ceil(S.hrs*0.3)}h)`],project:f.pr});
  }
  weeks.push({week:W,focus:'Portfolio and job prep',tasks:['Polish your best project: README, screenshots, live link','Update your resume and LinkedIn with the new skills','Do 3 mock interviews for '+S.role+' roles and apply to 5 openings'],project:'Portfolio site that showcases your projects'});
- return{summary:`A ${W}-week plan for a ${S.year} student at ${S.hrs} hours a week, starting with your biggest gaps.`,weeks}}
+ const goal=(S.goal||'').trim();
+ return{summary:`A ${W}-week plan for a ${S.year} student at ${S.hrs} hours a week, starting with your biggest gaps${goal?`, focused on your goal: "${goal}"`:''}.`,weeks}}
 
 
 const MODELS=()=>{let m='';try{m=localStorage.getItem('pfmodel')||''}catch(e){}return [m,MODEL,'gemini-flash-latest'].filter((x,i,a)=>x&&a.indexOf(x)==i)};
@@ -211,7 +217,7 @@ async function testKey(){
 async function aiPlan(){
  const g=gaps().map(x=>`${x.n}: has ${LV[x.have]}, needs ${LV[x.req]}`).join('; ');
  const goal=(S.goal||'').trim();
- const prompt=`You are a career coach for tech students. Student: ${S.year}, wants to be a ${S.role}, can study ${S.hrs} hours/week for ${S.weeks} weeks.${goal?` Career goal: ${goal}.`:''} Skills: ${g}.
+ const prompt=`You are a career coach for tech students. Student: ${S.year}, wants to be a ${S.role}, can study ${S.hrs} hours/week for ${S.weeks} weeks. Skills: ${g}.${goal?`\nCareer goal: ${goal}. Tailor the weekly projects to this goal.`:''}
 Create a personalised roadmap of exactly ${S.weeks} weeks, biggest gaps first, last week for portfolio and interview prep. Use only free, well-known resources. Tasks must fit ${S.hrs} hours/week.
 Return ONLY JSON: {"summary":"one sentence","weeks":[{"week":1,"focus":"skill","tasks":["task","task","task"],"project":"a practical mini project"}]}`;
  const r=await callG(prompt);
@@ -219,7 +225,7 @@ Return ONLY JSON: {"summary":"one sentence","weeks":[{"week":1,"focus":"skill","
  const p=JSON.parse(t);if(!p.weeks||!p.weeks.length)throw new Error('Empty plan');return p}
 
 async function makePlan(){
- S.step=2;Object.keys(S.done).forEach(k=>{if(!k.startsWith('opp-'))delete S.done[k]});S.err='';
+ S.step=2;S.done={};S.err='';
  if(key()){S.busy=true;render();try{S.plan=await aiPlan();S.plan.src='ai'}catch(e){S.err='Gemini error: '+e.message+' — showing the built-in plan instead.';S.plan=localPlan();S.plan.src='local'}S.busy=false}
  else{S.plan=localPlan();S.plan.src='local'}
  save();render();scrollTo(0,0)}
@@ -235,12 +241,13 @@ function v3(){
  ${w.tasks.map((t,j)=>`<label class="task ${S.done[i+'-'+j]?'d':''}"><input type="checkbox" ${S.done[i+'-'+j]?'checked':''} onchange="tick('${i}-${j}')"><span>${esc(t)}</span></label>`).join('')}
  <div class="proj"><b>Project:</b> ${esc(w.project)}</div></div>`).join('')}
  <div class="nav"><button class="ghost" onclick="go(1)">Back to my gaps</button><button class="ghost" onclick="makePlan()">Regenerate</button></div></div>
- <div class="card"><h2>Prepare for opportunities</h2><p class="sub">Finish these career essentials and practise the interview questions for ${S.role}.</p>
- ${[['opp-resume',`Update resume with your ${S.role} projects and skills`],['opp-github','Polish GitHub: pin top repos with clear READMEs and screenshots'],['opp-linkedin','Update LinkedIn headline, summary, and featured projects']].map(([k,t])=>`<label class="task ${S.done[k]?'d':''}"><input type="checkbox" ${S.done[k]?'checked':''} onchange="tick('${k}')"><span>${esc(t)}</span></label>`).join('')}
- <h3 class="opp-h">5 interview questions for ${S.role}</h3>
- ${(IQ[S.role]||[]).map((q,i)=>{const k='opp-q'+i;return `<label class="task ${S.done[k]?'d':''}"><input type="checkbox" ${S.done[k]?'checked':''} onchange="tick('${k}')"><span>${esc(q)}</span></label>`}).join('')}
+ <div class="card"><h2>Prepare for opportunities</h2><p class="sub">Turn your roadmap into interviews with these five steps.</p>
+ ${OPP.map(([k,t])=>`<label class="task ${S.opp[k]?'d':''}"><input type="checkbox" ${S.opp[k]?'checked':''} onchange="tickOpp('${k}')"><span>${esc(t)}</span></label>`).join('')}
+ <h3 class="opp-h">5 common interview questions for ${S.role}</h3>
+ <ol class="iq-list">${(IQ[S.role]||[]).map(q=>`<li>${esc(q)}</li>`).join('')}</ol>
  </div>`}
 function tick(k){S.done[k]=!S.done[k];save();render()}
+function tickOpp(k){S.opp[k]=!S.opp[k];save();render()}
 
 function render(){trail();$('#app').innerHTML=[v1,v2,v3][S.step]()}
 render();
